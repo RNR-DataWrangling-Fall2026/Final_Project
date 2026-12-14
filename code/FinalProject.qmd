@@ -2,3 +2,102 @@
 title: "FinalProject"
 format: html
 ---
+
+Loading packages
+
+```{r}
+library(tidyverse)
+library(tidyterra)
+```
+
+Reading in data by uncompressing zipped csvs
+
+```{r}
+all_1988_1995 <- unzip("../data_raw/compressed/PFW_all_1988_1995_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_1996_2000 <- unzip("../data_raw/compressed/PFW_all_1996_2000_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_2001_2005 <- unzip("../data_raw/compressed/PFW_all_2001_2005_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_2006_2010 <- unzip("../data_raw/compressed/PFW_all_2006_2010_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_2011_2015 <- unzip("../data_raw/compressed/PFW_all_2011_2015_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_2016_2020 <- unzip("../data_raw/compressed/PFW_all_2016_2020_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_2021_2024 <- unzip("../data_raw/compressed/PFW_all_2021_2024_May2024_Public.csv.zip", exdir = "../data_raw") |>
+  read_csv()
+all_locations <- read_csv("../data_raw/PFW_count_site_data_public_May2024.csv")
+```
+
+Deleting unzipped files (they are too large to push to GitHub in their uncompressed states)
+
+```{r}
+file.remove(c("../data_raw/PFW_all_1988_1995_May2024_Public.csv",
+              "../data_raw/PFW_all_1996_2000_May2024_Public.csv",
+              "../data_raw/PFW_all_2001_2005_May2024_Public.csv",
+              "../data_raw/PFW_all_2006_2010_May2024_Public.csv",
+              "../data_raw/PFW_all_2011_2015_May2024_Public.csv",
+              "../data_raw/PFW_all_2016_2020_May2024_Public.csv",
+              "../data_raw/PFW_all_2021_2024_May2024_Public.csv"))
+```
+
+Combining all data frames into one
+
+```{r}
+all_data <- bind_rows(all_1988_1995,
+                      all_1996_2000,
+                      all_2001_2005,
+                      all_2006_2010,
+                      all_2011_2015,
+                      all_2016_2020,
+                      all_2021_2024)
+```
+
+Trimming unnecessary columns, removing unvalidated data
+
+```{r}
+all_data_trimmed <- select(all_data, LOC_ID, LATITUDE, LONGITUDE, SUBNATIONAL1_CODE, Month, Day, Year, SPECIES_CODE, HOW_MANY, VALID) |>
+  filter(VALID == 1)
+```
+
+Changing format of SUBNATIONAL1_CODE then removing Hawaii, Alaska, and Canada
+
+```{r}
+
+```
+
+Extracting the species that I am interested in analyzing the data for using a for loop. With some help from the internet I figured out that in order to get the result I was looking for I needed to use assign() and "i in names()".
+
+Note: American robin = AMRO; house finch = HOFI; evening grosbeak = EVGR; purple finch = PUFI; Eurasian collared-dove = EUCD; great-tailed grackle = GTGR
+
+```{r}
+birds <- c(AMRO = "amerob",
+           HOFI = "houfin",
+           EVGR = "evegro",
+           PUFI = "purfin",
+           EUCD = "eucdov",
+           GTGR = "grtgra")
+
+for (i in names(birds)) {
+  assign(i, filter(all_data_trimmed, SPECIES_CODE == birds[i]))
+}
+```
+
+Creating regions in preparation for my plots
+
+Taking averages in preparation for my plots
+
+```{r}
+west <- 
+midwest <-
+northeast <- 
+southeast <- 
+```
+
+Plotting the number of observations for each species over time
+
+```{r}
+ggplot(EVGR, aes(x = Year, y = HOW_MANY)) +
+  geom_point()
+```
