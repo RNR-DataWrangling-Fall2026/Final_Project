@@ -14,8 +14,6 @@ Project FeederWatch is a citizen science initiative by the Cornell Lab of Ornith
 
 code: All R code and .qmd files
 
-data: Raw data from Project FeederWatch
-
-functions: Custom functions to be references in code
+data_raw: Raw data from Project FeederWatch, in compressed folder (uncompressed files are too large to push to GitHub
 
 plots: Plots created using ggplot2

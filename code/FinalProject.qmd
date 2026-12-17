@@ -1,13 +1,12 @@
 ---
 title: "FinalProject"
-format: html
+format: gfm
 ---
 
 Loading packages
 
 ```{r}
 library(tidyverse)
-library(tidyterra)
 ```
 
 Reading in data by uncompressing zipped csvs
@@ -27,7 +26,6 @@ all_2016_2020 <- unzip("../data_raw/compressed/PFW_all_2016_2020_May2024_Public.
   read_csv()
 all_2021_2024 <- unzip("../data_raw/compressed/PFW_all_2021_2024_May2024_Public.csv.zip", exdir = "../data_raw") |>
   read_csv()
-all_locations <- read_csv("../data_raw/PFW_count_site_data_public_May2024.csv")
 ```
 
 Deleting unzipped files (they are too large to push to GitHub in their uncompressed states)
@@ -42,7 +40,7 @@ file.remove(c("../data_raw/PFW_all_1988_1995_May2024_Public.csv",
               "../data_raw/PFW_all_2021_2024_May2024_Public.csv"))
 ```
 
-Combining all data frames into one
+Combining all data frames into one (week 4)
 
 ```{r}
 all_data <- bind_rows(all_1988_1995,
@@ -54,22 +52,38 @@ all_data <- bind_rows(all_1988_1995,
                       all_2021_2024)
 ```
 
-Trimming unnecessary columns, removing unvalidated data
+Trimming unnecessary columns, removing unvalidated data (week 3)
 
 ```{r}
-all_data_trimmed <- select(all_data, LOC_ID, LATITUDE, LONGITUDE, SUBNATIONAL1_CODE, Month, Day, Year, SPECIES_CODE, HOW_MANY, VALID) |>
+all_data_trimmed <- select(all_data, SUBNATIONAL1_CODE, Month, Day, Year, SPECIES_CODE, HOW_MANY, VALID) |>
   filter(VALID == 1)
 ```
 
-Changing format of SUBNATIONAL1_CODE then removing Hawaii, Alaska, and Canada
+Removing Hawaii, Alaska, Canada, Saint Pierre and Miquelon, Mexico, and unmarked locations from the data (week 3, 7)
 
 ```{r}
+all_data_trimmed <- filter(all_data_trimmed, !str_detect(SUBNATIONAL1_CODE, "CA-"),
+                           !str_detect(SUBNATIONAL1_CODE, "US-HI"),
+                           !str_detect(SUBNATIONAL1_CODE, "US-AK"),
+                           !str_detect(SUBNATIONAL1_CODE, "MX-"),
+                           !str_detect(SUBNATIONAL1_CODE, "PM-"),
+                           !str_detect(SUBNATIONAL1_CODE, "XX-"))
+```
 
+Creating regions for analysis in new column (week 3, 12)
+
+```{r}
+all_data_trimmed <- all_data_trimmed |>
+  mutate(REGION = case_when(SUBNATIONAL1_CODE %in% c("US-ME", "US-NH", "US-VT", "US-MA", "US-RI", "US-CT", "US-NJ", "US-PA", "US-NY") ~ "Northeast",
+                            SUBNATIONAL1_CODE %in% c("US-DE", "US-MD", "US-DC", "US-WV", "US-VA", "US-KY", "US-NC", "US-SC", "US-TN", "US-GA", "US-FL", "US-AL", "US-MS", "US-LA", "US-AR", "US-OK", "US-TX") ~ "Southeast",
+                            SUBNATIONAL1_CODE %in% c("US-OH", "US-MI", "US-IN", "US-WI", "US-IL", "US-MN", "US-IA", "US-MO", "US-ND", "US-SD", "US-NE", "US-KS") ~ "Midwest",
+                            SUBNATIONAL1_CODE %in% c("US-MT", "US-WA", "US-ID", "US-OR", "US-WY", "US-CA", "US-NV", "US-UT", "US-CO", "US-NM", "US-AZ", "MN-061") ~ "West"), #MN-061 is in Montana--It is the only location named like this; I don't know why
+         .after = SUBNATIONAL1_CODE)
 ```
 
 Extracting the species that I am interested in analyzing the data for using a for loop. With some help from the internet I figured out that in order to get the result I was looking for I needed to use assign() and "i in names()".
 
-Note: American robin = AMRO; house finch = HOFI; evening grosbeak = EVGR; purple finch = PUFI; Eurasian collared-dove = EUCD; great-tailed grackle = GTGR
+Note: American robin = AMRO; house finch = HOFI; evening grosbeak = EVGR; purple finch = PUFI; Eurasian collared-dove = EUCD; great-tailed grackle = GTGR (week 3, 13)
 
 ```{r}
 birds <- c(AMRO = "amerob",
@@ -80,24 +94,160 @@ birds <- c(AMRO = "amerob",
            GTGR = "grtgra")
 
 for (i in names(birds)) {
-  assign(i, filter(all_data_trimmed, SPECIES_CODE == birds[i]))
+  assign(i, filter(all_data_trimmed, SPECIES_CODE == birds[i])) #assigns each i value to the filtered data created in the second argument
 }
 ```
 
-Creating regions in preparation for my plots
-
-Taking averages in preparation for my plots
+Taking monthly averages across all years for each species (week 4, 13)
 
 ```{r}
-west <- 
-midwest <-
-northeast <- 
-southeast <- 
+birds2 <- c("AMRO", "HOFI", "EVGR", "PUFI", "EUCD", "GTGR")
+
+for (i in birds2) {
+  monthly_birds <- get(i) |> #get() takes each string in the birds2 vector
+    group_by(REGION, Month) |>
+    summarize(avg_number = mean(HOW_MANY, na.rm = T)) |>
+    ungroup()
+  assign(paste0("monthly_", i), monthly_birds) #paste0() adds monthly_ to each species code in the birds2 vector; assign() assigns monthly_birds to monthly_i
+}
 ```
 
-Plotting the number of observations for each species over time
+Plotting the monthly averages for each species (week 5)
 
 ```{r}
-ggplot(EVGR, aes(x = Year, y = HOW_MANY)) +
-  geom_point()
+ggplot(monthly_AMRO, aes(x = month.abb[Month], y = avg_number)) + #month.abb[Month] converts the month number to a three-letter abbreviation
+  geom_point() +
+  scale_x_discrete(limits = month.abb[c(11, 12, 1:4)]) + #modifies the x axis so that it shows months 11 thru 4, i.e. November thru April
+  labs(x = "Month",
+       y = "Monthly average",
+       title = "American robins observed per site per month") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/monthly_AMRO.png")
+
+ggplot(monthly_HOFI, aes(x = month.abb[Month], y = avg_number)) +
+  geom_point() +
+  scale_x_discrete(limits = month.abb[c(11, 12, 1:4)]) +
+  labs(x = "Month",
+       y = "Monthly average",
+       title = "House finches observed per site per month") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/monthly_HOFI.png")
+
+ggplot(monthly_EVGR, aes(x = month.abb[Month], y = avg_number)) +
+  geom_point() +
+  scale_x_discrete(limits = month.abb[c(11, 12, 1:4)]) +
+  labs(x = "Month",
+       y = "Monthly average",
+       title = "Evening grosbeaks observed per site per month") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/monthly_EVGR.png")
+
+ggplot(monthly_PUFI, aes(x = month.abb[Month], y = avg_number)) +
+  geom_point() +
+  scale_x_discrete(limits = month.abb[c(11, 12, 1:4)]) +
+  labs(x = "Month",
+       y = "Monthly average",
+       title = "Purple finches observed per site per month") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/monthly_PUFI.png")
+
+ggplot(monthly_EUCD, aes(x = month.abb[Month], y = avg_number)) +
+  geom_point() +
+  scale_x_discrete(limits = month.abb[c(11, 12, 1:4)]) +
+  labs(x = "Month",
+       y = "Monthly average",
+       title = "Eurasian collared-doves observed per site per month") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/monthly_EUCD.png")
+
+ggplot(monthly_GTGR, aes(x = month.abb[Month], y = avg_number)) +
+  geom_point() +
+  scale_x_discrete(limits = month.abb[c(11, 12, 1:4)]) +
+  labs(x = "Month",
+       y = "Monthly average",
+       title = "Great-tailed grackles observed per site per month") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/monthly_GTGR.png")
+```
+
+Taking yearly averages for each species (week 4, 13)
+
+```{r}
+for (i in birds2) {
+  yearly_birds <- get(i) |>
+    group_by(REGION, Year) |>
+    summarize(avg_number = mean(HOW_MANY, na.rm = T)) |>
+    ungroup()
+  assign(paste0("yearly_", i), yearly_birds)
+}
+```
+
+Plotting the number of observations for each species over time (week 5)
+
+```{r}
+ggplot(yearly_AMRO, aes(x = Year, y = avg_number)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Year",
+       y = "Average number observed per site",
+       title = "American robins observed per site per year") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/yearly_AMRO.png")
+
+ggplot(yearly_HOFI, aes(x = Year, y = avg_number)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Year",
+       y = "Average number observed per site",
+       title = "House finches observed per site per year") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/yearly_HOFI.png")
+
+ggplot(yearly_EVGR, aes(x = Year, y = avg_number)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Year",
+       y = "Average number observed per site",
+       title = "Evening grosbeaks observed per site per year") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/yearly_EVGR.png")
+
+ggplot(yearly_PUFI, aes(x = Year, y = avg_number)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Year",
+       y = "Average number observed per site",
+       title = "Purple finches observed per site per year") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/yearly_PUFI.png")
+
+ggplot(yearly_EUCD, aes(x = Year, y = avg_number, xmin = 1988)) + #xmin defined for consistency since this species was not introduced to the US until the 90's
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Year",
+       y = "Average number observed per site",
+       title = "Eurasian collared-doves observed per site per year") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/yearly_EUCD.png")
+
+ggplot(yearly_GTGR, aes(x = Year, y = avg_number)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Year",
+       y = "Average number observed per site",
+       title = "Great-tailed grackles observed per site per year") +
+  facet_wrap(~ REGION) +
+  theme_bw()
+ggsave("../plots/yearly_GTGR.png")
 ```
